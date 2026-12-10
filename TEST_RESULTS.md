@@ -81,6 +81,8 @@ notes_cover_pages PASS (8 段)   preview_rendered PASS (pdf)
 | 问题页标题与要点是同一句 | 标题即问题，要点又复述一遍 | 问题页丢弃与标题同句的要点；内容页保留（要点是带数字的完整句） |
 | 结论页与结果页同句 | 没有独立结论句时回落到"最佳结果句" | 先找未被用作标题的结论句 → 再找论文自己的贡献句（"We describe a …"）→ 再找未用过的结果句 → 都没有就不立结论页并记 `no_distinct_conclusion` |
 | 备注"依据"指向最后一条要点 | `_note_locator` 取的是幸存下来的第一条 bullet | 改用页面的 `claim_locator`，与"强调"里的定位一致 |
+| 提交被预检打回（首次提交 154155） | 包里带了 `.gitignore`，平台的 Skill 资源白名单不接受该类型，整个包没进沙箱 | 删掉 `.gitignore`，忽略规则改放 `.git/info/exclude`（只影响本地）。重提前先查 `execLog` 的预检结论 |
+| 执行镜像没有 bash | `run.sh` 用 `BASH_SOURCE` + `set -u`，用 `sh` 跑会因未绑定变量直接退出 | 改成 POSIX sh（`$0` 定位、去掉 `set -u`）；新增 `main.py` 纯 Python 入口，`SKILL.md` 的第一条命令改为 `python3 main.py` |
 | 容器里 soffice 可能起不来（未在本机复现，属预防） | `HOME` 不可写时 LibreOffice 常在 `User installation could not be completed` 处失败，直接掉到几何证明 | 用 `-env:UserInstallation=` 指向自建 profile，并把 `HOME/TMPDIR/TMP/TEMP` 改到同一临时目录；路径按 URL 规则转义。命令组装有单测，五例照旧 17/17 |
 
 ## 五、这些结果**不能**说明什么

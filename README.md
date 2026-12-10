@@ -4,12 +4,14 @@
 论文里的图/表/结论，页级溯源到行号或页码，交付 PPTX + 预览件 + 证据映射表。
 
 ```bash
-bash run.sh                                  # /input → /app/output（执行契约默认值）
-bash run.sh ./case ./out ./work              # 本地指定目录
-python resources/selftest.py                 # 离线自查：合成案例 + 16 项断言
+python3 main.py                              # /input → /app/output（执行契约默认值，无 shell 依赖）
+python3 main.py ./case ./out ./work          # 本地指定目录
+sh run.sh                                    # 同一件事的 POSIX sh 版
+python3 resources/selftest.py                # 离线自查：合成案例 + 16 项断言
 ```
 
-`run.sh` 退出码 0 表示 `/app/output/result.json` 已写出。
+入口退出码 0 表示 `/app/output/result.json` 已写出。**两个入口做的是同一件事**：
+执行镜像通常只有 `sh` 没有 `bash`，所以 shell 版写成 POSIX，另外提供纯 Python 版兜底。
 
 - 示例输入与调用方式：`examples/minimal_example.md`
 - 回归结果（五例 + 自检 + 一条坏输入）：`TEST_RESULTS.md`
@@ -49,7 +51,7 @@ python resources/selftest.py                 # 离线自查：合成案例 + 16 
 ## 一次运行发生了什么
 
 ```
-run.sh
+main.py / run.sh
  ├─ floor.py      → output/deck.pptx + 契约字段 + LIMITS.md（基线，status=partial）
  ├─ compile.py    → work/stage/*（引擎，scan → figs → plan → build → validate → docs）
  └─ merge.py      → 逐件过门槛，改写 status，把退回项追加进 LIMITS.md

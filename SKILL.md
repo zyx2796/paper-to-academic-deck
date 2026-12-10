@@ -21,7 +21,15 @@ description: >-
 ## 第一条命令（照这个跑，不要先读完全文）
 
 ```bash
-bash /skills/weekly-skill/run.sh /input /app/output /app/work
+python3 /skills/weekly-skill/main.py /input /app/output /app/work
+```
+
+这是最稳的入口：只要求有 Python，不要求有 bash（执行镜像是 slim 版，
+通常只有 `sh`）。等价的两条路：
+
+```bash
+sh /skills/weekly-skill/run.sh /input /app/output /app/work   # 只要 sh
+bash /skills/weekly-skill/run.sh                              # 有 bash 也行
 ```
 
 三个位置参数都可省略，缺省就是 `/input`、`/app/output`、`/app/work`。
@@ -145,7 +153,8 @@ preview_available  preview_pdf_valid  text_is_editable
 ## 文件地图
 
 ```
-run.sh                    单入口：基线 → 引擎 → 合并（三道）
+main.py                   入口（无 shell 依赖）：基线 → 引擎 → 合并（三道）
+run.sh                    同一件事的 POSIX sh 版：基线 → 引擎 → 合并（三道）
 resources/floor.py        基线层：契约完整的可打开 deck（引擎崩了也有交付）
 resources/compile.py      引擎：scan → figs → plan → build → validate → docs
 resources/merge.py        合并层：逐件过机械门槛，过不了退回基线并降级 status

@@ -1,9 +1,12 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # One entry point. Everything the harness needs is reached from here.
 #
-#   bash run.sh [input_dir] [output_dir] [work_dir]
+#   sh run.sh [input_dir] [output_dir] [work_dir]
 #
 # defaults: /input  /app/output  /app/work   (the execution contract)
+#
+# POSIX sh on purpose: the execution image ships `sh`, not necessarily `bash`.
+# If a shell is unavailable altogether, `python3 main.py` does the same thing.
 #
 # Order is deliberate:
 #   1. floor.py   -- writes a complete, openable, contract-complete baseline into
@@ -18,16 +21,15 @@
 #
 # Exit code is 0 whenever output/result.json exists: a deck with a stated
 # limitation is a delivery, not a crash.
-set -u
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-IN="${1:-/input}"
-OUT="${2:-/app/output}"
-WORK="${3:-/app/work}"
+HERE=$(cd "$(dirname "$0")" && pwd)
+IN=${1:-/input}
+OUT=${2:-/app/output}
+WORK=${3:-/app/work}
 
-PY=""
+PY=
 for candidate in python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1; then PY="$candidate"; break; fi
+  if command -v "$candidate" >/dev/null 2>&1; then PY=$candidate; break; fi
 done
 if [ -z "$PY" ]; then
   echo "run.sh: no python interpreter on PATH" >&2
