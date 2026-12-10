@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 
 from pptlib import ooxml, raster, tmpl, textfit
 import scan as scan_mod
@@ -119,6 +120,36 @@ def find_renderer():
     return ""
 
 
+def _file_url(path):
+    path = os.path.abspath(path).replace("\\", "/")
+    for char, code in (("%", "%25"), (" ", "%20"), ("#", "%23"), ("?", "%3F")):
+        path = path.replace(char, code)
+    if not path.startswith("/"):
+        path = "/" + path
+    return "file://" + path
+
+
+def _soffice_convert(renderer, pptx_path, out_dir, profile):
+    """Convert with a private user profile.
+
+    A container often has a read-only or missing HOME, and LibreOffice then dies
+    with "User installation could not be completed" before it ever looks at the
+    file.  Handing it a profile directory we own, plus a writable HOME, is the
+    difference between a real render and a fallback.
+    """
+    env = dict(os.environ)
+    home = os.path.join(profile, "home")
+    os.makedirs(home, exist_ok=True)
+    env["HOME"] = home
+    env["TMPDIR"] = profile
+    env["TMP"] = profile
+    env["TEMP"] = profile
+    args = [renderer, "--headless", "--norestore", "--nologo", "--nolockcheck",
+            "--nodefault", "-env:UserInstallation=" + _file_url(profile),
+            "--convert-to", "pdf", "--outdir", out_dir, pptx_path]
+    return subprocess.run(args, capture_output=True, timeout=240, env=env)
+
+
 def render_preview(pptx_path, out_dir, plan):
     """Real render when possible; otherwise the deck's own geometry as a proof."""
     report = {"mode": "", "pdf": "", "png": "", "renderer": "", "notes": []}
@@ -126,9 +157,11 @@ def render_preview(pptx_path, out_dir, plan):
     if renderer:
         try:
             os.makedirs(out_dir, exist_ok=True)
-            proc = subprocess.run([renderer, "--headless", "--norestore",
-                                   "--convert-to", "pdf", "--outdir", out_dir, pptx_path],
-                                  capture_output=True, timeout=240)
+            profile = tempfile.mkdtemp(prefix="lo-profile-")
+            try:
+                _soffice_convert(renderer, pptx_path, out_dir, profile)
+            finally:
+                shutil.rmtree(profile, ignore_errors=True)
             target = os.path.join(out_dir, os.path.splitext(os.path.basename(pptx_path))[0]
                                   + ".pdf")
             if os.path.isfile(target) and os.path.getsize(target) > 1000:
