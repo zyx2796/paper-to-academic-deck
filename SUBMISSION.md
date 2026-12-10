@@ -148,10 +148,9 @@ python resources/selftest.py --input ./case    # 对着自己的材料查
 
 ## 五、题目要求的其他项
 
-- **GitHub 公开链接**：本机到 `github.com` 的连接不稳定（能 `ls-remote` 但 push 无凭证），
-  仓库需要由提交者本人创建并授权后推送。准备工作已就绪：本目录是一个可直接 `git push`
-  的仓库（一个提交，工作区干净），另有 `../ppt-skill-github.zip` 可直接网页上传。
-  拿到仓库地址后第一行写入 `GITHUB_URL.txt` 即可，无需改动作品本身。
+- **GitHub 公开链接**：<https://github.com/zyx2796/paper-to-academic-deck>
+  （仓库根即本作品目录；`GITHUB_URL.txt` 第一行是同一链接。已用未登录的浏览器窗口打开过，
+  仓库公开可见，`SKILL.md` / `README.md` / `SUBMISSION.md` 都在根目录。）
 - **不提交二进制**：本目录只有文本文件（`.md` / `.py` / `.sh` / `.yaml` / `.json` 小样本），
   `deck.pptx` 由 Skill 在运行时生成，不随包提交。
 - **无凭证**：本目录任何文件都不含账号、token 或 API Key。
