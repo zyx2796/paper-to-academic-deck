@@ -1,0 +1,81 @@
+# 运行时依赖与预置工具
+#
+# 这份清单说明"执行时容器里有什么、本 skill 用了什么"。
+# 它不是安装脚本：容器已按题目提供这些工具；本地运行时按下面的 check 自查即可。
+
+skill:
+  name: paper-to-academic-deck
+  version: 1.0.0
+  entry: run.sh
+  language: python
+  min_python: "3.8"
+  stdlib_only_path: true     # 无任何第三方包也能跑完三层：基线、引擎、合并
+  note: >
+    整个 PPTX 写入器（resources/pptlib/ooxml.py）是纯标准库实现的 OOXML，
+    不依赖 python-pptx / lxml / Pillow；PNG 解码与 PDF 写出同理（pptlib/raster.py）。
+    因此"容器里什么第三方包都没有"时，仍然能交付一份可打开、可编辑的 deck。
+
+required:
+  - name: python3
+    why: 全部脚本
+    check: python3 --version
+  - name: bash
+    why: run.sh 单入口
+    check: bash --version
+
+optional:
+  - name: libreoffice / soffice
+    why: 把 deck.pptx 真渲染成 PDF（预览的第一选择）
+    check: soffice --version
+    fallback: resources/build.py 的几何证明预览（mode=geometry_proof）
+  - name: pdftoppm (poppler)
+    why: LibreOffice 出来的 PDF 逐页栅格化
+    check: pdftoppm -v
+    fallback: 仅保留 preview.pdf，不写 preview_slideNN.png
+  - name: pypdf
+    why: 读取 PDF 材料文字层的第一选择
+    check: python3 -c "import pypdf; print(pypdf.__version__)"
+    fallback: PyPDF2 → pdftotext → 内置流解析；全失败记 unreadable
+  - name: PyPDF2
+    why: 老容器里常见的 PDF 读取库
+    check: python3 -c "import PyPDF2; print(PyPDF2.__version__)"
+    fallback: pdftotext
+  - name: pdftotext (poppler)
+    why: 没有 python PDF 库时读文字层
+    check: pdftotext -v
+    fallback: 内置流解析
+  - name: python-pptx
+    why: 仅用于**独立复开**核验（不是运行依赖）
+    check: python3 -c "import pptx; print(pptx.__version__)"
+    fallback: validate.py 自己重开 zip 检查
+  - name: 中日韩字体（Microsoft YaHei / Noto Sans CJK SC / Source Han Sans 任一）
+    why: deck 里声明的东亚字体；缺字体时 PowerPoint 会替换，度量按替换字体重算仍可容纳
+    check: resources/build.py 的 font_plan 字段
+    fallback: 字体名仍写进 theme 与每个 run，交给打开方替换
+
+provided_by_challenge:
+  # 题目「资源」页签列出的 12 项，本 skill 的实际用法写在 why 里
+  - interface-example          # 调用示例（examples/minimal_example.md 与之对齐）
+  - execution-contract         # 输入 /app/output / 预算约定（run.sh 的默认参数）
+  - scientific-python          # python3 + 科学计算栈（本 skill 只用标准库）
+  - scientific-tools-provenance # 工具来源与版本记录（SOURCE_MAP.json + LIMITS.md）
+  - official-deepseek-harness  # 平台侧运行本 skill 的 harness
+  - pdf-text-tool              # PDF 取文字（pypdf/pdftotext，逐个降级）
+  - pdf-render-tool            # PDF 栅格化（预览核对，不用于取文字）
+  - ocr-tool                   # 扫描版 PDF 的最后手段；本 skill 不做 OCR，读不出就记 unreadable
+  - latex-compiler             # 可选：把材料里的 .tex 当文本读；不编译
+  - office-renderer            # LibreOffice：deck → PDF 真渲染
+  - browser-automation         # 可选：在浏览器里核对导出件
+  - font-discovery             # 系统中文字体探测（deck 声明的 EA 字体）
+
+budgets:
+  # 执行契约里的硬边界；脚本据此保守工作（不靠计时器，靠步骤可中断）
+  requests: 64
+  seconds: 900
+  tokens_per_response: 16384
+
+resources_limit:
+  text_files: 50
+  bytes_per_file: 512000
+  bytes_total: 2000000
+  symlinks: false
