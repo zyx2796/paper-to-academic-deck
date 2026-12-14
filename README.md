@@ -1,13 +1,15 @@
 # paper-to-academic-deck
 
-把一篇论文编译成一套**能讲、能核验、能改**的学术汇报幻灯片：一页一个主张，每页挂着
-论文里的图/表/结论，页级溯源到行号或页码，交付 PPTX + 预览件 + 证据映射表。
+把论文（或既有演示稿）编译成一套**能讲、能核验、能改、并且真的套在指定模板里**的
+学术汇报幻灯片：一页一个主张，每页挂着论文里的图/表/结论，页级溯源到行号或页码；
+给了 `.pptx`/`.potx` 模板就沿用它自己的母版、版式与主题，输出 PPTX + 预览件 +
+证据映射 + 版式审计。
 
 ```bash
 python3 main.py                              # /input → /app/output（执行契约默认值，无 shell 依赖）
 python3 main.py ./case ./out ./work          # 本地指定目录
 sh run.sh                                    # 同一件事的 POSIX sh 版
-python3 resources/selftest.py                # 离线自查：合成案例 + 16 项断言
+python3 resources/selftest.py                # 离线自查：合成案例 + 25 项断言（含模板适配）
 ```
 
 入口退出码 0 表示 `/app/output/result.json` 已写出。**两个入口做的是同一件事**：
@@ -63,8 +65,8 @@ main.py / run.sh
 | `figs.py` | `Figure 1.` / `Table 1.` 与位图、正文 `(Fig. 1)` 三方对齐 | 对不上的图进 `orphan_images`，不硬塞给某页 |
 | `claims.py` | 句级角色级联判定 + 标题生成 + 数值抽取 | 无角色句不进页面 |
 | `plan.py` | 页序、分栏、字号回退、要点移出、备注生成 | 放不下就记 `CHANGE_LOG.md` |
-| `build.py` | 写 OOXML 包、嵌位图、找渲染器出预览 | 无渲染器 → 几何证明预览并明说 |
-| `validate.py` | **重开** pptx 做 17 项检查 | error 级不过 → `status=partial` |
+| `build.py` | 有模板走 `tplread`+`adapt`（套模板版式）；否则写内置 OOXML 母版；嵌位图、找渲染器出预览 | 无渲染器 → 几何证明预览并明说 |
+| `validate.py` | **重开** pptx 做检查（20 项；有模板 27 项），含模板部件逐字节比对 | error 级不过 → `status=partial` |
 
 ## 交付物
 
@@ -75,37 +77,54 @@ main.py / run.sh
 | `SLIDE_PLAN.json` | 页级计划：角色、主张、要点、字号、图号、备注 | 是 |
 | `EVIDENCE_MAP.json` / `.md` | 每页主张/要点/图注的原句 + 定位 | 是 |
 | `SPEAKER_NOTES.md` | 讲稿：过渡、强调点、被问到的补充（不重复页面文字） | 是 |
-| `CHECKS.json` | 17 项自检，`error` / `warn` 两级 | 是 |
+| `TEMPLATE_MAP.json` | 模板来源与 sha256、版式清单、每页版式绑定与占位符几何 | 是 |
+| `PAGE_AUDIT.json` | 逐页审计：版式、占位符、字号、图框、偏差、备注字数 | 是 |
+| `FIT_LOG.md` | 字号阶梯与每页取舍（要点放入/原文、图片适配、偏差） | 是 |
+| `CHECKS.json` | 20 项自检（有模板 27 项），`error` / `warn` / `hint` | 是 |
 | `CHANGE_LOG.md` | 版面取舍记录（删掉的内容仍在证据映射里） | 是 |
 | `LIMITS.md` | 限制、图表状态、退回基线的部分 | 是 |
 | `SOURCE_MAP.json` | 读了什么、用什么读的、多少字符 | 是 |
 | `result.json` | 契约字段 + `status` + 不确定性 + 改动记录 | 是 |
 
-## 模板即数据
+## 模板就是模板
 
-模板不是随包附带的二进制 .pptx（提交包只收文本），而是 `resources/pptlib/tmpl.py` 里的
-四张表：画布尺寸、字号阶、版心几何、四个 layout（title / section / content / statement）
-的占位符框。`ooxml.py` 把它们物化成真正的 slideMaster + slideLayout，所以 deck 打开时是
-"有模板的"，标题在 title 占位符里、图在 picture 占位符里、页脚页码各就各位，全部可改。
+模板不是"一组配色"。如果拿不到模板本体，就只能写一个像它的版——这正是本题列出的
+第一种失败（"母版与版式并没有真正继承"）。所以这里把模板当成**包**来读：
 
-换成本单位的模板：改这四张表，校验器和预览会跟着用新数字——它们读的是同一份几何，
-不存在"渲染按 A 算、校验按 B 算"的假通过。
+1. `pptlib/tplread.py` 解包，读 `presentation.xml`（画布）、`slideMasters/*`（母版及
+   占位符几何）、`slideLayouts/*`（每个版式的 `type`、`name`、占位符 `(type, idx)`）、
+   `theme1.xml`（major/minor 字体、scheme 配色）。layout 省略 `<a:xfrm>` 时，几何从
+   母版的同名占位符继承——只读 layout 会得到"没有几何"的假结论。
+2. `pptlib/adapt.py` 按页面需要挑版式（结构打分，不看文件名），写
+   `<p:sldLayout r:id>` 指向模板自己的版式 part，文字进同 `(type, idx)` 的占位符，
+   **不写字体名、不写 hex 色值**，让主题真正起作用；正文框取面积最大的那个（内容版式
+   常带一个 0.86 in 的图注框，取错就会"一条要点都放不下"）。
+3. 图片按占位符容器等比 contain 居中；版式没有图片框时才把正文框分栏，并记 deviation。
+4. 母版、版式、主题、媒体等 part **按字节复制**，不做重新序列化——真实模板里的
+   `mc:Ignorable` 一类命名空间声明会在树重写时被丢掉，那会让 PowerPoint 拒绝打开。
+
+没有模板时用 `pptlib/tmpl.py` 的内置母版兜底（仍是真母版 + 四个版式，不是截图）。
+两条路写出的包结构一致，校验器不需要知道走的是哪条。
+
+证据不是自述，是四个能被独立复核的事实：模板部件逐字节相同、每页 layout 关系解析到
+模板版式、每个占位符 `(type, idx)` 在版式里存在、图片宽高比与源图一致（±2%）。
 
 ## 排版度量
 
 没有字体引擎也能判断"排不排得下"：`textfit.py` 用 em 近似宽度（CJK 全角按 1.0，
 大写 0.68，数字 0.556…），行距 `1.20`，段间距 `0.42` 行，并留 8% 余量。
 
-- 先按 `body 18pt` 排；放不下逐级缩到 `body_min 14pt`；
-- 还放不下就把要点移出页面（记进 `CHANGE_LOG.md`，原句留在 `EVIDENCE_MAP`）；
-- `fit_size()` 宁可返回 `None` 也不缩到 8pt——只能靠 8pt 才装下的页面，是内容错了，
-  不是字号错了。
+- 有模板时用**模板占位符的真实尺寸**量，起始字号取计划字号（正文 18pt）；
+- 放不下时按 1pt 阶梯下调，**最低 16pt**（压到 8pt 的"能放下"等于不可读）；
+- 到 16pt 仍放不下就把要点移出页面（记进 `CHANGE_LOG.md`/`PAGE_AUDIT.json`，
+  原句留在 `EVIDENCE_MAP`）；
+- 只能靠 8pt 才装下的页面，是内容错了，不是字号错了。
 
 ## 状态语义
 
 | status | 何时 |
 |---|---|
-| `success` | deck 由引擎生成、重开校验通过、17 项 error 级全过、每页有主张与定位 |
+| `success` | deck 由引擎生成、重开校验通过、error 级全过（20/27 项）、每页有主张与定位 |
 | `partial` | 材料有缺口（空输入、读不出的 PDF、无图注），或有核心件退回基线 |
 | `failed` | 核心产物缺失（连基线都没写出来） |
 
@@ -123,7 +142,8 @@ main.py / run.sh
 ## 限制
 
 - 无渲染器时预览是**几何证明**（真实文字 + 度量条 + 解码位图），不是字体渲染；
-  `preview.notes` 与 `LIMITS.md` 都会明说。
+  `preview.notes` 与 `LIMITS.md` 都会明说；此时"导出字体是否被替换"不下结论（记 hint）。
+- 有渲染器时会核对 PDF 页数与 `/BaseFont` 名，字体替换会被记录而不是被假设。
 - 中文换行按字切分，英文按词；混排时以"不溢出"优先，可能比人工排版保守。
 - 只认 `Figure N` / `Table N` 形式的图注；无编号的图注不进图注表。
 - 表格只搬标签列 + 一个数值列（超过 8 行截断），完整表在源文件里。
@@ -131,9 +151,10 @@ main.py / run.sh
 
 ## 维护
 
-- 换模板：`resources/pptlib/tmpl.py` 四张表。
+- 换模板：把 `.pptx`/`.potx` 放进输入目录；只有完全没有模板时才改 `pptlib/tmpl.py`。
 - 换线索词：`resources/claims.py`（中英线索词、`SPLIT`、`CASCADE`）。
-- 回归：`python resources/selftest.py`（16 项）；五例端到端数字见 `TEST_RESULTS.md`。
+- 回归：`python resources/selftest.py`（25 项，含 9 项模板适配）；端到端数字见 `TEST_RESULTS.md`。
 - frontmatter：`python resources/frontmatter_check.py SKILL.md`。
 
-版本 1.0.0 · Python 3.8+ · 零第三方依赖（PDF 抽取优先用 `pypdf`，缺失时降级）
+版本 2.0.0 · Python 3.8+ · 零第三方依赖（PDF 抽取优先用 `pypdf`，缺失时降级；
+渲染优先用 LibreOffice/soffice，缺失时降级为几何证明）
