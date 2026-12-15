@@ -66,7 +66,7 @@ bash /skills/weekly-skill/run.sh                              # 有 bash 也行
 | 文件 | 内容 | 能否编辑 |
 |---|---|---|
 | `deck.pptx` | 主交付：模板占位符里的真文字、真表格、真位图，逐页可改 | 是 |
-| `preview.pdf` / `preview_slideNN.png` | 渲染件，用于核对版面（有 LibreOffice 时走真渲染，否则是几何证明） | 否（预览用） |
+| `preview.pdf` / `preview_slideNN.png` / `contact_sheet.png` | 渲染件：**每一页**一张 PNG（`preview_slideNN.png`），外加全册拼图（`contact_sheet.png`，需 Pillow，缺了会写进 notes）。有 LibreOffice 时走真渲染（导出字体、页数、图像对象都从 PDF 里数出来），否则是几何证明 | 否（预览用） |
 | `result.json` | 契约字段 + `status` + 不确定性 + 改动记录 | 是 |
 | `SLIDE_PLAN.json` | 页级计划：角色、主张、要点、字号、图号、备注 | 是 |
 | `EVIDENCE_MAP.json` / `.md` | 每页主张/要点/图注的**原句 + 定位**（`L12-14`、`p.3`、`¶7`、`table1.csv`） | 是 |

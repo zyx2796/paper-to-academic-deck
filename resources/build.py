@@ -138,10 +138,22 @@ def find_renderer():
         path = shutil.which(name)
         if path:
             return path
-    for guess in ("/usr/bin/soffice", "/usr/lib/libreoffice/program/soffice",
-                  "/opt/libreoffice/program/soffice",
-                  r"C:\Program Files\LibreOffice\program\soffice.exe",
-                  r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"):
+    guesses = ["/usr/bin/soffice", "/usr/local/bin/soffice",
+               "/usr/lib/libreoffice/program/soffice",
+               "/usr/lib64/libreoffice/program/soffice",
+               "/opt/libreoffice/program/soffice",
+               "/snap/bin/libreoffice",
+               r"C:\Program Files\LibreOffice\program\soffice.exe",
+               r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"]
+    # installations live in versioned directories too: /opt/libreoffice25.2/...
+    for base in ("/opt", "/usr/lib", "/usr/lib64", "/usr/local/lib"):
+        try:
+            for entry in sorted(os.listdir(base)):
+                if entry.startswith("libreoffice"):
+                    guesses.append(os.path.join(base, entry, "program", "soffice"))
+        except OSError:
+            pass
+    for guess in guesses:
         if os.path.isfile(guess):
             return guess
     return ""
@@ -194,10 +206,12 @@ def render_preview(pptx_path, out_dir, plan, filled=None):
             if os.path.isfile(target) and os.path.getsize(target) > 1000:
                 report.update({"mode": "soffice", "renderer": renderer, "pdf": target,
                                "pdf_fonts": _pdf_fonts(target),
-                               "pdf_pages": _pdf_pages(target)})
-                png = _pdf_to_png(target, out_dir)
-                if png:
-                    report["png"] = png
+                               "pdf_pages": _pdf_pages(target),
+                               "pdf_images": _pdf_images(target)})
+                pngs = _pdf_to_png(target, out_dir)
+                if pngs:
+                    report["png"] = pngs[0]
+                    report["pngs"] = pngs
         except Exception as error:
             report["notes"].append("LibreOffice 调用失败：%s" % error)
     if not report["pdf"]:
@@ -209,6 +223,17 @@ def render_preview(pptx_path, out_dir, plan, filled=None):
         if report.get("pdf"):
             report["pdf_pages"] = _pdf_pages(report["pdf"])
             report["pdf_fonts"] = _pdf_fonts(report["pdf"])
+            report["pdf_images"] = _pdf_images(report["pdf"])
+        pages_png = sorted(os.path.join(out_dir, f) for f in os.listdir(out_dir)
+                           if f.startswith("preview_slide") and f.endswith(".png"))
+        if pages_png:
+            report["pngs"] = pages_png
+    if report.get("pngs"):
+        sheet = _contact_sheet(report["pngs"], out_dir)
+        if sheet:
+            report["contact_sheet"] = sheet
+        else:
+            report["notes"].append("没有 Pillow，跳过全册拼图（逐页 PNG 仍在）")
     return report
 
 
@@ -244,21 +269,105 @@ def _pdf_fonts(path):
     return out
 
 
+def _contact_sheet(pngs, out_dir):
+    """One image with every page: the fastest way for a reviewer to see the deck.
+
+    Optional: needs Pillow.  Missing Pillow means no sheet, recorded as a note,
+    never as a failure.
+    """
+    if not pngs:
+        return ""
+    try:
+        from PIL import Image
+    except Exception:
+        return ""
+    try:
+        tiles = []
+        for path in pngs[:24]:
+            with Image.open(path) as img:
+                tiles.append((img.convert("RGB"), os.path.basename(path)))
+        if not tiles:
+            return ""
+        cols = 4 if len(tiles) > 4 else len(tiles)
+        rows = (len(tiles) + cols - 1) // cols
+        tile_w = max(img.width for img, _ in tiles)
+        tile_h = max(img.height for img, _ in tiles)
+        scale = min(1.0, 1600.0 / (cols * tile_w))
+        tw, th = int(tile_w * scale), int(tile_h * scale)
+        sheet = Image.new("RGB", (cols * tw + (cols + 1) * 8,
+                                  rows * th + (rows + 1) * 8), (240, 240, 240))
+        for i, (img, _) in enumerate(tiles):
+            thumb = img.resize((tw, th))
+            x = 8 + (i % cols) * (tw + 8)
+            y = 8 + (i // cols) * (th + 8)
+            sheet.paste(thumb, (x, y))
+        target = os.path.join(out_dir, "contact_sheet.png")
+        sheet.save(target)
+        return target
+    except Exception:
+        return ""
+
+
 def _pdf_to_png(pdf_path, out_dir):
-    for tool, args in (("pdftoppm", ["-r", "150", "-png", "-f", "1", "-l", "1"]),):
-        binary = shutil.which(tool)
-        if not binary:
+    """Every page, not just the first: a reviewer checks page by page.
+
+    Tries, in order: pdftoppm, pdftocairo, mutool, PyMuPDF.  Returns the list
+    of written files (possibly empty) sorted by page.
+    """
+    base = os.path.join(out_dir, "preview")
+    for binary, args in (("pdftoppm", ["-r", "130", "-png"]),
+                         ("pdftocairo", ["-r", "130", "-png"])):
+        path = shutil.which(binary)
+        if not path:
             continue
         try:
-            base = os.path.join(out_dir, "preview")
-            subprocess.run([binary] + args + [pdf_path, base], capture_output=True,
+            subprocess.run([path] + args + [pdf_path, base], capture_output=True,
                            timeout=180)
-            for candidate in sorted(os.listdir(out_dir)):
-                if candidate.startswith("preview") and candidate.endswith(".png"):
-                    return os.path.join(out_dir, candidate)
+            found = sorted(f for f in os.listdir(out_dir)
+                           if f.startswith("preview") and f.endswith(".png"))
+            if found:
+                return [os.path.join(out_dir, f) for f in found]
         except Exception:
             continue
-    return ""
+    try:  # mutool: "mutool draw -o out%d.png in.pdf"
+        path = shutil.which("mutool")
+        if path:
+            subprocess.run([path, "draw", "-r", "130", "-o",
+                            os.path.join(out_dir, "preview%d.png"), pdf_path],
+                           capture_output=True, timeout=180)
+            found = sorted(f for f in os.listdir(out_dir)
+                           if f.startswith("preview") and f.endswith(".png"))
+            if found:
+                return [os.path.join(out_dir, f) for f in found]
+    except Exception:
+        pass
+    try:  # PyMuPDF if the environment ships it
+        import fitz
+        doc = fitz.open(pdf_path)
+        out = []
+        for index, page in enumerate(doc, 1):
+            pix = page.get_pixmap(dpi=130)
+            target = os.path.join(out_dir, "preview-%d.png" % index)
+            pix.save(target)
+            out.append(target)
+        return out
+    except Exception:
+        return []
+
+
+def _pdf_images(path):
+    """Image XObjects actually present in the exported PDF.
+
+    A deck that carries figures must export a PDF that still carries them --
+    "image silently dropped by the exporter" is one of the failures the brief
+    names.  Counted from the same file the fonts are read from.
+    """
+    try:
+        with open(path, "rb") as handle:
+            body = handle.read()
+    except OSError:
+        return 0
+    return len(re.findall(rb"/Subtype\s*/Image", body))
 
 
 def _geometry_proof(pptx_path, out_dir, plan, filled=None):
@@ -400,10 +509,17 @@ def write_result(plan, scan, out_dir, deck_path, media_report, checks, preview,
                  render_report, filled=None):
     contract = (scan.get("contract") or {}).get("output_contract") or {}
     artifacts = {}
-    for name in ("deck.pptx", "preview.pdf", "preview_slide01.png"):
+    for name in ("deck.pptx", "preview.pdf", "preview_slide01.png",
+                 "contact_sheet.png",
+                 "SLIDE_PLAN.json", "EVIDENCE_MAP.json", "SOURCE_MAP.json",
+                 "CHECKS.json", "TEMPLATE_MAP.json", "PAGE_AUDIT.json"):
         path = os.path.join(out_dir, name)
         if os.path.isfile(path):
             artifacts[name] = path
+    for name in sorted(os.listdir(out_dir)):
+        if name.startswith("preview_slide") and name.endswith(".png") \
+                and name not in artifacts:
+            artifacts[name] = os.path.join(out_dir, name)
     paths = {
         "deck": deck_path,
         "slides": "SLIDE_PLAN.json",
@@ -478,7 +594,12 @@ def write_result(plan, scan, out_dir, deck_path, media_report, checks, preview,
         "change_record": plan.get("changes") or [],
         "contract_provenance": {key: "filled" for key in contract},
         "preview": {"mode": preview.get("mode"), "pdf": preview.get("pdf"),
-                    "png": preview.get("png"), "notes": preview.get("notes", [])},
+                    "png": preview.get("png"),
+                    "pngs": preview.get("pngs") or [],
+                    "pdf_pages": preview.get("pdf_pages"),
+                    "pdf_fonts": preview.get("pdf_fonts"),
+                    "pdf_images": preview.get("pdf_images"),
+                    "notes": preview.get("notes", [])},
         "media": media_report,
         "font_plan": ({"latin": (filled or {}).get("template", {}).get("theme", {}).get("major", ""),
                        "ea": (filled or {}).get("template", {}).get("theme", {}).get("major_ea", ""),

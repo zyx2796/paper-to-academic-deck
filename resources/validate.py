@@ -282,6 +282,22 @@ def validate(out_dir, plan, scan, preview, filled=None):
         else:
             checks.append(check("export_fonts_recorded", False, "hint",
                                 "预览件里读不到字体名；几何证明模式不下结论"))
+        pngs = preview.get("pngs") or ([png] if png else [])
+        if preview.get("mode") == "soffice" and pngs:
+            checks.append(check("preview_png_pages", len(pngs) == pages == len(slides),
+                                "warn", "逐页 PNG %d 张 / PDF %d 页 / deck %d 页"
+                                % (len(pngs), pages, len(slides))))
+        if preview.get("mode") == "soffice":
+            expected = len([e for e in (plan.get("registry") or {}).get("entries") or []
+                            if e.get("images")])
+            images = preview.get("pdf_images") or 0
+            if expected:
+                checks.append(check("export_images_present", images >= expected,
+                                    "warn", "PDF 含 %d 个图像对象 / deck 预期 %d 张图"
+                                    % (images, expected)))
+            else:
+                checks.append(check("export_images_present", True, "hint",
+                                    "deck 无位图，PDF 图像对象 %d 个" % images))
 
     # 6. the template must be the template, not a lookalike
     if filled:

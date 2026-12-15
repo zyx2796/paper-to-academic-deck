@@ -47,17 +47,17 @@ def main(argv):
 
     steps = [
         ("[1/3] baseline", "floor.py", ["--input", input_dir, "--out", out_dir,
-                                       "--work", work_dir]),
+                                       "--work", work_dir], 150),
         ("[2/3] engine", "compile.py", ["--input", input_dir, "--out", stage,
-                                        "--work", work_dir]),
+                                        "--work", work_dir], 600),
         ("[3/3] merge", "merge.py", ["--input", input_dir, "--out", out_dir,
-                                     "--stage", stage, "--work", work_dir]),
+                                     "--stage", stage, "--work", work_dir], 150),
     ]
-    for label, script, args in steps:
+    for label, script, args, budget in steps:
         print(label, flush=True)
         try:
             subprocess.run([sys.executable, os.path.join(RES, script)] + args,
-                           cwd=HERE, timeout=600)
+                           cwd=HERE, timeout=budget)
         except Exception as error:  # a dead stage is reported, not fatal
             sys.stderr.write("main.py: %s failed: %s\n" % (script, error))
 

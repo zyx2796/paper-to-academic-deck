@@ -1,37 +1,40 @@
 # 运行必需的脚本与资源
 
 name: paper-to-academic-deck
-version: "2.0.0"
+version: "2.1.0"
 python: "3.8+"
-third_party: "none (optional: pypdf for PDF text, LibreOffice for real render)"
+third_party: "none (optional: pypdf for PDF text, Pillow for contact sheet, LibreOffice for real render)"
 generated_from: "本目录实际文件的相对路径与字节数（构建时生成，可逐条核对）"
 
 files:
-# 26 个 UTF-8 文本文件，合计 382682 B；无二进制、无软链接、无隐藏文件。
+# 27 个 UTF-8 文本文件，合计 395057 B；无二进制、无软链接、无隐藏文件。
   - path: GITHUB_URL.txt
     role: 公开仓库地址（第一行即链接）
     bytes: 50
   - path: README.md
     role: 为什么这样设计、分层、套版方法、度量、限制、维护
-    bytes: 10671
+    bytes: 10607
   - path: SKILL.md
     role: 调用契约：触发条件、命令、输入输出、五步方法、模板适配、检查项与修法、降级表
-    bytes: 18216
+    bytes: 18415
   - path: SUBMISSION.md
     role: 题目要求的三块说明：好任务 / 好作品 / 好效果（含实测对照）
-    bytes: 13204
+    bytes: 14064
   - path: TEST_RESULTS.md
     role: 回归数字、模板适配实测、修掉的缺陷清单、复现命令、结果不能说明什么
-    bytes: 11480
+    bytes: 12985
+  - path: environment/resources.yaml
+    role: 资源文件
+    bytes: 3734
   - path: examples/minimal_example.md
     role: 最小输入（含模板）+ 调用方式 + 一次真实输出节选（示例）
     bytes: 6573
   - path: main.py
     role: 纯 Python 入口（无 shell 依赖）：基线 → 引擎 → 合并
-    bytes: 2825
+    bytes: 2851
   - path: resources/build.py
     role: 出 deck（有模板走 adapt，无模板走 ooxml）、找渲染器出预览、写 result.json
-    bytes: 23670
+    bytes: 28731
   - path: resources/claims.py
     role: 句级角色判定、标题生成、数值抽取
     bytes: 13935
@@ -82,7 +85,7 @@ files:
     bytes: 15034
   - path: resources/validate.py
     role: 重开 pptx 的自检：20 项基础 + 8 项模板专项，分级阻断
-    bytes: 27617
+    bytes: 28671
   - path: run.sh
     role: POSIX sh 入口：基线 → 引擎 → 合并
     bytes: 2240

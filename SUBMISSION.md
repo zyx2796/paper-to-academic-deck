@@ -1,7 +1,14 @@
 # SUBMISSION
 
-作品：`paper-to-academic-deck` v2.0.0 —— 论文/既有 deck → **真套模板**的可编辑学术 PPT
+作品：`paper-to-academic-deck` v2.1.0（v2.0.0 起真套模板；v2.1.0 增强导出核验，见下） —— 论文/既有 deck → **真套模板**的可编辑学术 PPT
 提交目录：本目录根（`SKILL.md` / `README.md` / `run.sh` / `main.py` / `resources/` / `environment/` / `examples/`）
+
+**v2.1.0 增补（对照执行合同）**：渲染从"可选项"升为**验收门**——有 LibreOffice 时
+逐页出 PNG（`preview_slideNN.png`）+ 全册拼图（`contact_sheet.png`），并新增两条
+导出断言：`preview_png_pages`（逐页 PNG = PDF 页 = deck 页）、`export_images_present`
+（PDF 图像对象 ≥ deck 位图数，"导出丢图"从此可判）；`main.py` 三阶段预算收紧到
+150/600/150 秒（评测预算 900 秒）；`result.json` 的 `artifacts` 收录全部逐页 PNG
+与审计 JSON，`preview` 字段带 `pngs/pdf_pages/pdf_fonts/pdf_images`。
 
 ---
 

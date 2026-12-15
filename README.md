@@ -73,7 +73,7 @@ main.py / run.sh
 | 文件 | 作用 | 可编辑 |
 |---|---|---|
 | `deck.pptx` | 主交付：模板占位符里的真文字、真表格、真位图 | 是 |
-| `preview.pdf` / `preview_slideNN.png` | 渲染件，核对版面与溢出 | 否（预览） |
+| `preview.pdf` / `preview_slideNN.png` / `contact_sheet.png` | 渲染件，**逐页** PNG + 全册拼图；核对版面、溢出、字体与图像是否在导出后仍在 | 否（预览） |
 | `SLIDE_PLAN.json` | 页级计划：角色、主张、要点、字号、图号、备注 | 是 |
 | `EVIDENCE_MAP.json` / `.md` | 每页主张/要点/图注的原句 + 定位 | 是 |
 | `SPEAKER_NOTES.md` | 讲稿：过渡、强调点、被问到的补充（不重复页面文字） | 是 |
@@ -156,5 +156,5 @@ main.py / run.sh
 - 回归：`python resources/selftest.py`（25 项，含 9 项模板适配）；端到端数字见 `TEST_RESULTS.md`。
 - frontmatter：`python resources/frontmatter_check.py SKILL.md`。
 
-版本 2.0.0 · Python 3.8+ · 零第三方依赖（PDF 抽取优先用 `pypdf`，缺失时降级；
+版本 2.1.0 · Python 3.8+ · 零第三方依赖（PDF 抽取优先用 `pypdf`，缺失时降级；
 渲染优先用 LibreOffice/soffice，缺失时降级为几何证明）

@@ -1,4 +1,27 @@
-# 回归结果（本机实测，2026-12-14）
+# 回归结果（本机实测，2026-12-14；v2.1 增补见下）
+
+## 〇、v2.1（2026-12-15）针对评分合同的三处改良
+
+1. **逐页 PNG + 全册拼图**：真渲染路径从"只出第 1 页"改为**每一页**一张
+   `preview_slideNN.png`（pdftoppm → pdftocairo → mutool → PyMuPDF 依次降级），
+   外加 `contact_sheet.png` 全册拼图（Pillow 可用时；缺了写 notes，不算失败）。
+   几何证明路径本来就逐页，现也补拼图。
+2. **导出一致性检查升为硬项**（渲染器存在时）：`preview_png_pages`
+   （逐页 PNG 数 = PDF 页数 = deck 页数）、`export_images_present`
+   （PDF 里的图像对象 ≥ deck 预期位图数——"导出时图片悄悄丢了"从此有断言）。
+   渲染器缺失时维持 hint，不下结论。
+3. **预算与产物**：`main.py` 三阶段超时收紧为 150/600/150 秒（评测预算 900 秒）；
+   `result.json` 的 `artifacts` 收录全部逐页 PNG 与 6 份审计 JSON；
+   `preview` 字段新增 `pngs` / `pdf_pages` / `pdf_fonts` / `pdf_images`。
+
+回归（同机，无渲染器 → 仍走几何证明路径）：`exm`（论文+模板）6 页、
+`tpaper`（论文+PNG+模板）7 页、`tcase`（起始 deck+模板）7 页，
+全部 `success`、**27/27 error 0**；逐页 PNG 6/7/7 张、`pdf_images` 0/1/0 与预期一致。
+自检 25/25 不变。
+
+---
+
+
 
 > **先说清楚这些案例是什么**：本题的 `challenge.json` 中 `datasets` 为空，题目页没有提供
 > 可下载的论文材料，所以下面的案例是**我自建的等价案例**（覆盖 Markdown / PDF / 位图 /
